@@ -21,6 +21,27 @@ The following list showcases the most common use cases for `kaeru`:
 
 <small>__... and much more!__</small>
 
+## Building the Lidar payload
+
+Kaeru is built only on the owner's machine, from the unit's own `lk_a`
+partition. The result is never published as a release, attached to one, or
+linked to a copy hosted elsewhere:
+
+```bash
+./build.sh lidar lk_a.bin     # writes lidar-kaeru.bin
+```
+
+The build injects the payload into the stock `lk` image. A payload-only build
+produces the two injected binaries without the donor image, so the donor can
+stay on the machine that holds it:
+
+```bash
+./build.sh -p lidar     # build/lidar/{kaeru,stageone,recipe.json}
+```
+
+The result is written to the `expdb` partition
+(`CONFIG_BOOTLOADER_PARTITION_NAME` in `configs/amazon/lidar_defconfig`).
+
 ## Wiki
 
 An elaborate wiki with multiple guides and notes has been provided to help you understand how kaeru works. Please refer to it to learn how to build, add support for a new device, and more:
