@@ -21,6 +21,27 @@ The following list showcases the most common use cases for `kaeru`:
 
 <small>__... and much more!__</small>
 
+## Building the Lidar payload
+
+The Echo Plus 2nd Gen (`lidar`) release asset is `lidar-kaeru.bin`: the stock
+`lk` partition with the payload injected. A payload-only build produces the
+two injected binaries without the donor image, so the donor can stay on the
+machine that holds it:
+
+```bash
+./build.sh -p lidar     # build/lidar/{kaeru,stageone,recipe.json}
+```
+
+Craft the release image from a stock LK dump (needs `liblk` and `pyasn1`):
+
+```bash
+python3 utils/patch.py configs/amazon/lidar_defconfig \
+    lk_a.bin build/lidar/kaeru -l build/lidar/stageone -o lidar-kaeru.bin
+```
+
+The result is written to the `expdb` partition
+(`CONFIG_BOOTLOADER_PARTITION_NAME` in `configs/amazon/lidar_defconfig`).
+
 ## Wiki
 
 An elaborate wiki with multiple guides and notes has been provided to help you understand how kaeru works. Please refer to it to learn how to build, add support for a new device, and more:
