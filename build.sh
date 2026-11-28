@@ -10,14 +10,20 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 usage() {
     echo "Usage: $0 [-d|--debug] <codename> <bootloader>"
+    echo "       $0 -p|--payloads [-d|--debug] <codename>"
     exit 1
 }
 
+PAYLOADS=0
 POSITIONAL=()
 while [ $# -gt 0 ]; do
     case "$1" in
         -d|--debug)
             KAERU_DEBUG=1
+            shift
+            ;;
+        -p|--payloads)
+            PAYLOADS=1
             shift
             ;;
         -h|--help)
@@ -39,12 +45,18 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-if [ ${#POSITIONAL[@]} -ne 2 ]; then
-    usage
+if [ "$PAYLOADS" = "1" ]; then
+    if [ ${#POSITIONAL[@]} -ne 1 ]; then
+        usage
+    fi
+else
+    if [ ${#POSITIONAL[@]} -ne 2 ]; then
+        usage
+    fi
 fi
 
 DEVICE="${POSITIONAL[0]}"
-BOOTLOADER="${POSITIONAL[1]}"
+BOOTLOADER="${POSITIONAL[1]:-}"
 OUTPUT="${DEVICE}-kaeru.bin"
 
 UTILS_DIR="$SCRIPT_DIR/utils"
@@ -57,7 +69,7 @@ if [ -z "$CONFIG_PATH" ]; then
     exit 1
 fi
 
-if [ ! -e "$BOOTLOADER" ]; then
+if [ "$PAYLOADS" = "0" ] && [ ! -e "$BOOTLOADER" ]; then
     echo "$BOOTLOADER not found!"
     exit 1
 fi
@@ -73,5 +85,18 @@ make distclean >/dev/null 2>&1 || true
 
 make "${DEVICE}_defconfig"
 make -j"$(nproc)"
+
+if [ "$PAYLOADS" = "1" ]; then
+    # The payload-only build exists so a stock LK image can stay on the
+    # machine that holds it; the consumer combines these with that image.
+    PAYLOAD_DIR="$SCRIPT_DIR/build/$DEVICE"
+    mkdir -p "$PAYLOAD_DIR"
+    cp kaeru "$PAYLOAD_DIR/kaeru"
+    cp stageone "$PAYLOAD_DIR/stageone"
+    python3 "$UTILS_DIR/make_recipe.py" "$CONFIG_PATH" "$DEVICE" \
+        "$PAYLOAD_DIR/recipe.json"
+    echo "Payloads written to $PAYLOAD_DIR"
+    exit 0
+fi
 
 python3 "$UTILS_DIR/patch.py" "$CONFIG_PATH" "$BOOTLOADER" kaeru -l stageone -o "$OUTPUT"

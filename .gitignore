@@ -187,6 +187,7 @@ kaeru
 stageone
 *-kaeru
 *.lds
+/build/
 
 # Development container metadata
 !.devcontainer/
