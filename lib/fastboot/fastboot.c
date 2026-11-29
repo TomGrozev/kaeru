@@ -56,9 +56,15 @@ void fastboot_fail(const char* reason) {
     ((void (*)(const char*))(CONFIG_FASTBOOT_FAIL_ADDRESS | 1))(reason);
 }
 
+#if CONFIG_FASTBOOT_INFO_ADDRESS
 void fastboot_info(const char* reason) {
     ((void (*)(const char*))(CONFIG_FASTBOOT_INFO_ADDRESS | 1))(reason);
 }
+#else
+void fastboot_info(const char* reason) {
+    (void)reason;
+}
+#endif
 
 void fastboot_register(const char* prefix,
                        void (*handle)(const char* arg, void* data, unsigned sz),

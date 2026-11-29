@@ -13,6 +13,10 @@
 #define MAX_FETCH_SIZE 0x100000
 #define USB_CHUNK      0xFC00
 
+// Readback stays off until the host asks for it with 'oem fetch-enable', so a
+// stray 'fetch:' from a generic fastboot client cannot dump storage by itself.
+static bool fetch_enabled;
+
 struct fetch_src {
     const struct part_info* part;
     uint32_t base;
@@ -67,6 +71,11 @@ static void cmd_fetch(const char* arg, void* data, unsigned sz) {
     char name[PART_NAME_MAX + 1];
     struct fetch_src src;
     size_t i = 0;
+
+    if (!fetch_enabled) {
+        fastboot_fail("fetch is not enabled; run 'oem fetch-enable' first");
+        return;
+    }
 
     while (p[i] && p[i] != ':' && i < PART_NAME_MAX) {
         name[i] = p[i];
@@ -127,13 +136,19 @@ static void cmd_getvar(const char* arg, void* data, unsigned sz) {
     const char* var = skip_spaces(arg);
     char value[19];
 
-    if (strcmp(var, "max-fetch-size") == 0) {
-        hex64(value, MAX_FETCH_SIZE);
-        fastboot_okay(value);
+    if (fetch_enabled && strcmp(var, "max-fetch-size") == 0) {
+        // The host parses this one out of an INFO line and then expects an
+        // empty OKAY; answering with an OKAY payload leaves it without a
+        // usable max-fetch-size.
+        char line[FASTBOOT_INFO_MAX + 1];
+
+        npf_snprintf(line, sizeof(line), "max-fetch-size:0x%x", (unsigned)MAX_FETCH_SIZE);
+        fastboot_info(line);
+        fastboot_okay("");
         return;
     }
 
-    if (strncmp(var, "partition-size:", 15) == 0) {
+    if (fetch_enabled && strncmp(var, "partition-size:", 15) == 0) {
         struct fetch_src src;
 
         if (fetch_src_find(var + 15, &src)) {
@@ -146,5 +161,40 @@ static void cmd_getvar(const char* arg, void* data, unsigned sz) {
     lk_getvar(arg, data, sz);
 }
 
+// The stock getvar handler answers from the bootloader's published-variable
+// table, and the host asks for max-fetch-size and the target partition size
+// before it will issue a fetch. Publishing here keeps the values in static
+// storage, so the pointers stay valid after this command returns.
+static char max_fetch_size_value[16];
+static char ramoops_size_value[16];
+static char entryprobe_size_value[16];
+
+static void cmd_fetch_enable(const char* arg, void* data, unsigned sz) {
+    uint32_t base, size;
+
+    (void)arg;
+    (void)data;
+    (void)sz;
+
+    fetch_enabled = true;
+
+    npf_snprintf(max_fetch_size_value, sizeof(max_fetch_size_value), "0x%x",
+                 (unsigned)MAX_FETCH_SIZE);
+    fastboot_publish("max-fetch-size", max_fetch_size_value);
+
+    if (mem_region_find && mem_region_find("ramoops", &base, &size)) {
+        npf_snprintf(ramoops_size_value, sizeof(ramoops_size_value), "0x%x", (unsigned)size);
+        fastboot_publish("partition-size:ramoops", ramoops_size_value);
+    }
+
+    if (mem_region_find && mem_region_find("entryprobe", &base, &size)) {
+        npf_snprintf(entryprobe_size_value, sizeof(entryprobe_size_value), "0x%x", (unsigned)size);
+        fastboot_publish("partition-size:entryprobe", entryprobe_size_value);
+    }
+
+    fastboot_okay("");
+}
+
 FASTBOOT_CMD(fetch, "fetch:", cmd_fetch, 1);
+FASTBOOT_CMD(fetch_enable, "oem fetch-enable", cmd_fetch_enable, 1);
 FASTBOOT_CMD(getvar, "getvar:", cmd_getvar, 1);

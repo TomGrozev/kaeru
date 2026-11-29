@@ -58,11 +58,19 @@ bool is_unknown_mode(bootmode_t mode) {
 }
 
 bootmode_t get_bootmode(void) {
+#if CONFIG_BOOTMODE_ADDRESS
     return READ32(CONFIG_BOOTMODE_ADDRESS);
+#else
+    return BOOTMODE_NORMAL;
+#endif
 }
 
 void set_bootmode(bootmode_t mode) {
+#if CONFIG_BOOTMODE_ADDRESS
     WRITE32(CONFIG_BOOTMODE_ADDRESS, mode);
+#else
+    (void)mode;
+#endif
 }
 
 void show_bootmode(bootmode_t mode) {
