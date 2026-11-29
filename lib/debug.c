@@ -58,7 +58,9 @@ int video_printf(const char* fmt, ...) {
 
     va_end(args);
 
+#if CONFIG_VIDEO_PRINTF_ADDRESS
     ((void (*)(const char*, ...))(CONFIG_VIDEO_PRINTF_ADDRESS | 1))("%s", buf);
+#endif
     return ret;
 }
 

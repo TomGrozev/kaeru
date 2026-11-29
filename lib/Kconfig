@@ -136,6 +136,7 @@ menu "Fastboot Support"
 
             config FASTBOOT_INFO_ADDRESS
                 hex "fastboot_info() address"
+                default 0x0
 
             config FASTBOOT_OKAY_ADDRESS
                 hex "fastboot_okay() address"
@@ -201,8 +202,9 @@ menu "Fastboot Support"
         depends on FASTBOOT_STYLE_STANDARD
         help
           Say Y to register 'oem mem read <addr> [len]', which hexdumps
-          memory over fastboot, and 'oem mem write <addr> <value>', which
-          pokes a word into it.
+          memory over fastboot, 'oem mem write <addr> <value>', which
+          pokes a word into it, and 'oem peek <addr>', which reads one
+          word and publishes it as the 'peek' fastboot variable.
 
           Boards that want names as well as hex addresses can provide
           mem_region_find() to resolve them.
@@ -365,6 +367,7 @@ menu "Memory and Address Mapping"
 
         config BOOTMODE_ADDRESS
             hex "Bootmode address"
+            default 0x0
             help
               Address where boot mode information is stored
     endmenu
@@ -393,6 +396,7 @@ menu "Memory and Address Mapping"
 
         config VIDEO_PRINTF_ADDRESS
             hex "video_printf() address"
+            default 0x0
             help
               Address of the video_printf() function for display output
     endmenu
