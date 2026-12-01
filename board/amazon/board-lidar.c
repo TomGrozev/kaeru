@@ -39,14 +39,19 @@ static inline void cmd_erase(const char* arg, void* data, unsigned sz) {
 }
 
 static bool is_partition_protected(const char* partition) {
-    // These partitions hold the boot chain or the Kaeru install. Writing one
-    // by accident destroys it, and expdb must never be rewritten once Kaeru
-    // is installed.
+    // BOOT1 carries device-unique data and expdb holds the Kaeru stage once
+    // the chain is installed, so neither may be written or erased even after
+    // `fastboot flashing unlock_critical`.
     if (strcmp(partition, CONFIG_BOOTLOADER_PARTITION_NAME) == 0 ||
-        strcmp(partition, "preloader") == 0 || strcmp(partition, "boot0") == 0 ||
-        strcmp(partition, "boot1") == 0 || strcmp(partition, "tee1") == 0 ||
-        strcmp(partition, "tee2") == 0 || strcmp(partition, "lk_a") == 0 ||
-        strcmp(partition, "lk_b") == 0) {
+        strcmp(partition, "boot1") == 0) {
+        return true;
+    }
+
+    // The rest of the boot chain stays writable only behind the explicit
+    // critical unlock.
+    if (strcmp(partition, "preloader") == 0 || strcmp(partition, "boot0") == 0 ||
+        strcmp(partition, "tee1") == 0 || strcmp(partition, "tee2") == 0 ||
+        strcmp(partition, "lk_a") == 0 || strcmp(partition, "lk_b") == 0) {
         return !unlocked_critical;
     }
 
